@@ -2,8 +2,9 @@
 """Fetch Google Scholar citation metrics and write scholar-metrics.json.
 
 Google Scholar has no public API and often blocks GitHub Actions IPs, so this
-tries a direct fetch first, then free HTTP proxies. Exits non-zero if every
-attempt fails so the workflow surfaces the problem instead of staying stuck.
+tries a direct fetch first, then free HTTP proxies. If every attempt fails,
+the existing scholar-metrics.json is left unchanged and the script exits
+successfully so a blocked fetch does not fail the workflow.
 """
 
 from __future__ import annotations
@@ -145,10 +146,14 @@ def fetch_metrics() -> dict:
 def main() -> int:
     try:
         data = fetch_metrics()
-    except Exception as exc:  # noqa: BLE001 - surface any fetch failure to CI
-        github_notice("error", f"Scholar metrics update failed: {exc}")
-        print(f"Scholar metrics update failed: {exc}", file=sys.stderr)
-        return 1
+    except Exception as exc:  # noqa: BLE001 - keep the last saved metrics
+        msg = (
+            "Scholar metrics update skipped; keeping the previous "
+            f"scholar-metrics.json: {exc}"
+        )
+        github_notice("warning", msg)
+        print(msg, file=sys.stderr)
+        return 0
 
     previous = {}
     if OUT.exists():
